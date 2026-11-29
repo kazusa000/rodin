@@ -17,6 +17,10 @@
 #include <Rodin/Adaptation/SWIFT/Loss.h>
 #include <Rodin/Variational.h>
 
+#ifdef KELVIN_ICOSAHEDRAL
+#include "Icosahedral.h"
+#endif
+
 namespace KelvinBall
 {
   Sphere::Sphere(const Configuration& configuration)
@@ -62,7 +66,18 @@ namespace KelvinBall
           for (size_t local = 0; local < vertices.size(); ++local)
           {
             Math::SpatialPoint x = cube.getVertexCoordinates(cell->getVertices()(local));
+#ifdef KELVIN_ICOSAHEDRAL
+            // Each x-layer maps to a spherical patch, its two halves sharing F--E.
+            const Real radius = x(0);
+            if (radius > 0)
+            {
+              const auto& v = sign > 0 ? Icosahedral::a : Icosahedral::b;
+              x = radius * ((radius-x(1))*Icosahedral::f +
+                  (x(1)-x(2))*v + x(2)*Icosahedral::e).normalized();
+            }
+#else
             x(2) *= sign;
+#endif
             if (exchange)
               std::swap(x(0), x(1));
             vertices(local) = insertVertex(x);
@@ -90,6 +105,18 @@ namespace KelvinBall
     {
       const auto c = centroid(chamber, *face);
       Attribute attribute = 0;
+#ifdef KELVIN_ICOSAHEDRAL
+      if (std::all_of(face->getVertices().begin(), face->getVertices().end(),
+            [&](Index v) { return std::abs(chamber.getVertexCoordinates(v).norm() -
+                                          m_configuration.outerRadius) < tolerance; }))
+        attribute = Outer;
+      else if (std::abs(c(0)) < tolerance)
+        attribute = c(1) >= 0 ? SigmaXYPlus : SigmaXYMinus;
+      else if (std::abs(planeNormal(ChamberPlane::IcoSideA).dot(c)) < tolerance)
+        attribute = SigmaPlus;
+      else if (std::abs(planeNormal(ChamberPlane::IcoSideB).dot(c)) < tolerance)
+        attribute = SigmaMinus;
+#else
       if (std::abs(c(0) - m_configuration.outerRadius) < tolerance ||
         (Tetrahedral && std::abs(c(1) - m_configuration.outerRadius) < tolerance))
         attribute = Outer;
@@ -110,6 +137,7 @@ namespace KelvinBall
         attribute = SigmaPlus;
       else if (std::abs(c(1) + c(2)) < tolerance)
         attribute = SigmaMinus;
+#endif
       if (attribute == 0)
         throw std::runtime_error("The uniform chamber has an unclassified boundary.");
       chamber.setAttribute({2, face->getIndex()}, attribute);
@@ -222,7 +250,7 @@ namespace KelvinBall
       // onto the original planes would not preserve their intersections.
       for (unsigned i = 0; i < static_cast<unsigned>(ChamberPlane::None); ++i)
       {
-        if (!(constraints[vertex] & (1u << i)))
+        if (!(constraints[vertex] & (1u << i)) || i == static_cast<unsigned>(ChamberPlane::SphericalWall))
           continue;
         const auto plane = static_cast<ChamberPlane>(i);
         auto normal = planeNormal(plane);
@@ -247,6 +275,8 @@ namespace KelvinBall
       }
       for (size_t i = 0; i < rank; ++i)
         projected += (offsets[i] - basis[i].dot(original)) * basis[i];
+      if (constraints[vertex] & (1u << static_cast<unsigned>(ChamberPlane::SphericalWall)))
+        projected = m_configuration.outerRadius * projected.normalized();
       const Real correction = (projected - original).norm();
       maximumCorrection = std::max(maximumCorrection, correction);
       correctedVertices += correction > roundoff * m_configuration.outerRadius;
@@ -302,8 +332,8 @@ namespace KelvinBall
     const Real hausdorff = 0.1 * h * h;
     P1 levelSetSpace(mesh);
     GridFunction sphere(levelSetSpace);
-    sphere = RealFunction([](const Geometry::Point& point) {
-      return initialLevelSet(point.getPhysicalCoordinates());
+    sphere = RealFunction([this](const Geometry::Point& point) {
+      return initialLevelSet(point.getPhysicalCoordinates(), m_configuration.icoAmplitude);
     });
     MMG::LevelSetDiscretizer discretizer;
     discretizer.split(Fluid, {Obstacle, Fluid})
@@ -362,7 +392,7 @@ namespace KelvinBall
       for (Index vertex = 0; vertex < mesh.getVertexCount(); ++vertex)
       {
         const Real distance =
-          std::abs(initialLevelSet(mesh.getVertexCoordinates(vertex)));
+          std::abs(initialLevelSet(mesh.getVertexCoordinates(vertex), m_configuration.icoAmplitude));
         size[vertex] = farSize - (farSize - interfaceSize) * welsch.getWeight(distance);
       }
       protectFixedGeometry(mesh, false);

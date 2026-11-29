@@ -49,7 +49,11 @@ namespace KelvinBall
 #else
   inline constexpr bool Tetrahedral = false;
 #endif
+#ifdef KELVIN_ICOSAHEDRAL
+  inline constexpr size_t ChamberMultiplicity = 60;
+#else
   inline constexpr size_t ChamberMultiplicity = Tetrahedral ? 12 : 24;
+#endif
 
 #ifdef RODIN_USE_MUMPS
   inline constexpr const char* DirectSolverName = "MUMPS";
@@ -76,16 +80,16 @@ namespace KelvinBall
   extern const std::array<RotationPair, 2> RotationPairs;
   extern const FlatSet<Attribute> MasterCuts;
 
-  Real initialRadius(const Math::SpatialPoint& x);
+  Real initialRadius(const Math::SpatialPoint& x, Real icoAmplitude = 0);
 
-  inline Real initialLevelSet(const Math::SpatialPoint& x)
+  inline Real initialLevelSet(const Math::SpatialPoint& x, Real icoAmplitude = 0)
   {
-    return x.norm() - initialRadius(x);
+    return x.norm() - initialRadius(x, icoAmplitude);
   }
 
   Math::SpatialPoint centroid(const Mesh& mesh, const Polytope& face);
 
-  enum class ChamberPlane { OuterX, XY, YMinusZ, YPlusZ, OuterY, XMinusZ, XPlusZ, None };
+  enum class ChamberPlane { OuterX, XY, YMinusZ, YPlusZ, OuterY, XMinusZ, XPlusZ, IcoSideA, IcoSideB, IcoEdge, SphericalWall, None };
   ChamberPlane fixedPlane(const Mesh& mesh, const Polytope& face);
   Math::SpatialPoint planeNormal(ChamberPlane plane);
   Real planeOffset(ChamberPlane plane, Real outerRadius);

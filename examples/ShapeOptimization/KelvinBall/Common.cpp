@@ -8,9 +8,22 @@
 
 #include "Common.h"
 
+#ifdef KELVIN_ICOSAHEDRAL
+#include "Icosahedral.h"
+#endif
+
 namespace KelvinBall
 {
-#ifdef KELVIN_TETRAHEDRAL
+#if defined(KELVIN_ICOSAHEDRAL)
+  // 120 degrees about the face center and 180 degrees about the edge midpoint.
+  using Icosahedral::phi;
+  const std::array<RotationPair, 2> RotationPairs{{
+    {SigmaPlus, SigmaMinus, {(1-phi)/2, -phi/2, .5,
+                             phi/2, -.5, (1-phi)/2,
+                             .5, (phi-1)/2, phi/2}},
+    {SigmaXYPlus, SigmaXYMinus, {-1,0,0, 0,-1,0, 0,0,1}}}};
+  const FlatSet<Attribute> MasterCuts{SigmaMinus, SigmaXYMinus};
+#elif defined(KELVIN_TETRAHEDRAL)
   // y=z -> x=z, and x=-z -> y=-z. No self-paired x=y cut.
   const std::array<RotationPair, 2> RotationPairs{
     {{SigmaPlus, SigmaMinus, {0, 0, 1, 1, 0, 0, 0, 1, 0}},
@@ -24,8 +37,12 @@ namespace KelvinBall
   const FlatSet<Attribute> MasterCuts{SigmaPlus, SigmaXYPlus};
 #endif
 
-  Real initialRadius(const Math::SpatialPoint& x)
+  Real initialRadius(const Math::SpatialPoint& x, [[maybe_unused]] Real icoAmplitude)
   {
+#ifdef KELVIN_ICOSAHEDRAL
+    return (icoAmplitude == 0 || x.norm() == 0) ? 1 :
+      1 + icoAmplitude * Icosahedral::harmonic(x.normalized());
+#endif
     if (!Tetrahedral || x.norm() == 0)
       return 1;
     const Math::SpatialPoint u = x / x.norm();
@@ -60,6 +77,13 @@ namespace KelvinBall
   {
     using enum ChamberPlane;
     const auto label = face.getAttribute();
+#ifdef KELVIN_ICOSAHEDRAL
+    if (label == Outer) return SphericalWall;
+    if (label == SigmaPlus) return IcoSideA;
+    if (label == SigmaMinus) return IcoSideB;
+    if (label == SigmaXYPlus || label == SigmaXYMinus) return IcoEdge;
+    return None;
+#endif
     if (label == Outer)
     {
       if (Tetrahedral)
@@ -82,6 +106,11 @@ namespace KelvinBall
     using enum ChamberPlane;
     switch (plane)
     {
+#ifdef KELVIN_ICOSAHEDRAL
+      case IcoSideA: return Icosahedral::f.cross(Icosahedral::a).normalized();
+      case IcoSideB: return Icosahedral::f.cross(Icosahedral::b).normalized();
+      case IcoEdge: return {1,0,0};
+#endif
       case OuterX: return {1, 0, 0};
       case OuterY: return {0, 1, 0};
       case XY: return {1, -1, 0};
@@ -135,7 +164,12 @@ namespace KelvinBall
     const size_t faceDimension = mesh.getDimension() - 1;
     for (auto face = mesh.getPolytope(faceDimension); face; ++face)
     {
-      if (face->getAttribute() == SigmaXYPlus && centroid(mesh, *face).z() < 0)
+      if (face->getAttribute() == SigmaXYPlus &&
+#ifdef KELVIN_ICOSAHEDRAL
+          centroid(mesh, *face).y() < 0)
+#else
+          centroid(mesh, *face).z() < 0)
+#endif
         mesh.setAttribute({faceDimension, face->getIndex()}, SigmaXYMinus);
     }
   }

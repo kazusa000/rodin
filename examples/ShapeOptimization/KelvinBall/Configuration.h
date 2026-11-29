@@ -26,6 +26,7 @@ namespace KelvinBall
       Real hmin = 0;
       Real hmax = 0;
       Real outerRadius = 2;
+      Real icoAmplitude = 0;
       Real nitschePenalty = DefaultNitschePenalty;
       Real stabilizationFactor = DefaultStabilizationFactor;
       /// Settings of the initial SWIFT background preparation.

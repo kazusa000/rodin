@@ -28,6 +28,14 @@ namespace KelvinBall
       hminFactor = std::stod(std::string(option.substr(14)));
     else if (option.rfind("--hmax-factor=", 0) == 0)
       hmaxFactor = std::stod(std::string(option.substr(14)));
+#ifdef KELVIN_ICOSAHEDRAL
+    else if (option.starts_with("--ico-amplitude="))
+    {
+      icoAmplitude = std::stod(std::string(option.substr(StringView("--ico-amplitude=").size())));
+      if (!std::isfinite(icoAmplitude) || std::abs(icoAmplitude) >= 1)
+        throw std::runtime_error("Icosahedral amplitude must have magnitude below one.");
+    }
+#endif
     else if (option.rfind("--outer-radius=", 0) == 0)
       outerRadius = std::stod(std::string(option.substr(15)));
     else if (option.rfind("--penalty=", 0) == 0)

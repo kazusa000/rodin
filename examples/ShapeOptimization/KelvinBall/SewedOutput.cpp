@@ -13,6 +13,10 @@
 #include <map>
 #include <tuple>
 
+#ifdef KELVIN_ICOSAHEDRAL
+#include "Icosahedral.h"
+#endif
+
 namespace KelvinBall
 {
   void SewedOutput::addStates(IO::XDMF::Grid& grid,
@@ -82,6 +86,9 @@ namespace KelvinBall
 
   const std::vector<Math::SpatialMatrix<Real>>& SewedOutput::getRotations()
   {
+#ifdef KELVIN_ICOSAHEDRAL
+    return Icosahedral::rotations();
+#else
     static const std::vector<Math::SpatialMatrix<Real>> rotations = [] {
       std::vector<Math::SpatialMatrix<Real>> result;
       std::array<size_t, 3> permutation{0, 1, 2};
@@ -108,6 +115,7 @@ namespace KelvinBall
       return result;
     }();
     return rotations;
+#endif
   }
 
   SewedOutput::SewedOutput(

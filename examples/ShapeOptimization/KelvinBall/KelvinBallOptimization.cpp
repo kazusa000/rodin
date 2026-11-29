@@ -81,6 +81,7 @@ namespace KelvinBall
           Configuration configuration;
           size_t maxIterations = 1;
           bool saveMeshDiagnostic = false;
+          bool chamberOutputOnly = false;
           bool geometryOnly = false;
           bool stateOnly = false;
           bool thicknessDiagnostics = false;
@@ -127,6 +128,8 @@ namespace KelvinBall
                 reconstructionMethod = std::string(mode.substr(17));
               else if (mode.rfind("--swift-", 0) == 0)
                 continue;
+              else if (mode == "--chamber-output-only")
+                chamberOutputOnly = true;
               else if (mode == "--save-mesh")
                 saveMeshDiagnostic = true;
               else if (mode == "--geometry-only")
@@ -916,8 +919,8 @@ namespace KelvinBall
           backgroundInfo << Alert::Raise;
           P1 sphereSpace(*swiftBackground);
           GridFunction sphereLevelSet(sphereSpace);
-          sphereLevelSet = RealFunction([](const Geometry::Point& point) {
-            return initialLevelSet(point.getPhysicalCoordinates());
+          sphereLevelSet = RealFunction([this](const Geometry::Point& point) {
+            return initialLevelSet(point.getPhysicalCoordinates(), m_options.configuration.icoAmplitude);
           });
           MMG::Mesh classified =
             classifyLevelSetForSWIFT(*swiftBackground, sphereLevelSet);
@@ -1066,6 +1069,12 @@ namespace KelvinBall
             continue;
           ++counts[*attribute];
           const auto plane = fixedPlane(mesh, *face);
+          if (plane == ChamberPlane::SphericalWall)
+          {
+            for (const Index vertex : face->getVertices())
+              residual = std::max(residual, std::abs(mesh.getVertexCoordinates(vertex).norm() - outerRadius));
+            continue;
+          }
           const auto normal = planeNormal(plane);
           const Real offset = planeOffset(plane, outerRadius);
           for (const Index vertex : face->getVertices())
@@ -1179,7 +1188,7 @@ namespace KelvinBall
         for (const Index vertex : vertices)
         {
           const auto& x = mesh.getVertexCoordinates(vertex);
-          const Real error = std::abs(initialLevelSet(x));
+          const Real error = std::abs(initialLevelSet(x, m_options.configuration.icoAmplitude));
           if constexpr (Tetrahedral)
           {
             // Project the full rotated interface onto two opposite body diagonals.
@@ -2433,6 +2442,7 @@ int KelvinBall::KelvinBallOptimization::Implementation::run()
 
         // Export the fluid first and release it before assembling the design.
         // Values are generated one attribute at a time from chamber states.
+        if (!m_options.chamberOutputOnly)
         {
           KelvinBall::SewedOutput sewedFluid(fluid, FlatSet<Attribute>{Gamma, Outer});
           const auto translations = std::array{&uT0, &uT1, &uT2};
@@ -2447,6 +2457,7 @@ int KelvinBall::KelvinBallOptimization::Implementation::run()
         // Construct sewn geometry only while writing it, after transport.
         const auto writeSewedDesign =
           [&](const GridFunction<decltype(levelSetSpace), Math::Vector<Real>>* advected) {
+            if (m_options.chamberOutputOnly) return;
             KelvinBall::SewedOutput sewedDesign(mesh, FlatSet<Attribute>{Gamma, Outer});
             sewedDesignOutput.clear();
             sewedDesignOutput.setMesh(
