@@ -859,9 +859,9 @@ namespace KelvinBall
             adapted = adaptSWIFTBackground(background, transported, sphere, welschScale);
             if (step + 1 == saved.nextStep())
             {
-              const size_t expected = saved.pendingFitCells.value_or(
-                std::stoull(saved.last.at("remesh_cells_after")));
-              if (adapted.getCellCount() != expected)
+              const auto expected = saved.pendingFit ? saved.pendingFitCells :
+                Optional<size_t>{std::stoull(saved.last.at("remesh_cells_after"))};
+              if (expected && adapted.getCellCount() != *expected)
                 throw std::runtime_error("Last recovered adaptation has different cell count.");
               Location::AABB<MMG::Mesh> locator(background);
               auto fitted = fitAdaptedBackground(adapted, transported, locator,
@@ -1673,7 +1673,7 @@ int KelvinBall::KelvinBallOptimization::Implementation::run()
   Optional<Location::AABB<MMG::Mesh>> backgroundLocator;
   Optional<KelvinBall::RotatedNitscheIntegrator> backgroundCoupling;
 
-  if (saved && !saved->pendingFitCells)
+  if (saved && !saved->pendingFit)
   {
     const Real dt = saved->value("dt");
     previousRho = saved->value("rho");

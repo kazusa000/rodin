@@ -24,6 +24,7 @@ namespace KelvinBall
     std::filesystem::path directory;
     std::vector<double> backgroundSpacing;
     std::map<std::string, std::string> last;
+    bool pendingFit = false;
     std::optional<size_t> pendingFitCells;
 
     static std::vector<std::string> columns(const std::string& line)
@@ -58,18 +59,25 @@ namespace KelvinBall
       if (std::filesystem::exists(directory / "pending-fit.txt"))
       {
         std::ifstream pending(directory / "pending-fit.txt");
-        size_t step, cells;
+        size_t step;
         std::string extra;
-        if (!(pending >> step >> cells) || step != backgroundSpacing.size() ||
-            cells == 0 || (pending >> extra))
-        {
+        if (!(pending >> step) || step != backgroundSpacing.size())
           throw std::runtime_error("Invalid pending fit in the saved history.");
+        pendingFit = true;
+        pending >> std::ws;
+        // A shutdown may leave a readable transport snapshot before the
+        // adaptation has reported its final cell count.
+        if (!pending.eof())
+        {
+          size_t cells;
+          if (!(pending >> cells) || cells == 0 || (pending >> extra))
+            throw std::runtime_error("Invalid cell count in the pending fit.");
+          pendingFitCells = cells;
         }
-        pendingFitCells = cells;
       }
     }
 
-    size_t nextStep() const { return backgroundSpacing.size() + pendingFitCells.has_value(); }
+    size_t nextStep() const { return backgroundSpacing.size() + pendingFit; }
 
     double value(const std::string& name) const { return std::stod(last.at(name)); }
 
