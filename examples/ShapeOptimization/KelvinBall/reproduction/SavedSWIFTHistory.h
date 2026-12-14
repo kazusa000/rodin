@@ -22,7 +22,7 @@ namespace KelvinBall
   struct SavedSWIFTHistory
   {
     std::filesystem::path directory;
-    std::vector<double> backgroundSpacing;
+    std::vector<std::optional<double>> backgroundSpacing;
     std::map<std::string, std::string> last;
     bool pendingFit = false;
     std::optional<size_t> pendingFitCells;
@@ -52,7 +52,11 @@ namespace KelvinBall
           last[header[j]] = row[j];
         if (std::stoul(last.at("iteration")) != backgroundSpacing.size())
           throw std::runtime_error("Recovery requires contiguous source states starting at zero.");
-        backgroundSpacing.push_back(std::stod(last.at("background_h")));
+        const auto& spacing = last.at("background_h");
+        // A transport from a previously interrupted fit has no score row.
+        // Its saved tetrahedron numbering is still checked by readTarget.
+        backgroundSpacing.push_back(spacing.empty() ? std::nullopt :
+          std::optional<double>{std::stod(spacing)});
       }
       if (backgroundSpacing.empty() || !std::isfinite(value("rho")))
         throw std::runtime_error("No scored state to continue.");

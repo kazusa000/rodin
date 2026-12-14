@@ -846,7 +846,8 @@ namespace KelvinBall
           background.getConnectivity().discover(0, 0);
           const Real h = meanElementSize(background);
           if (step < saved.backgroundSpacing.size() &&
-              std::abs(h - saved.backgroundSpacing[step]) > 1e-10 * h)
+              saved.backgroundSpacing[step] &&
+              std::abs(h - *saved.backgroundSpacing[step]) > 1e-10 * h)
             throw std::runtime_error("Recovered background spacing differs at step " + std::to_string(step));
           if (step == saved.backgroundSpacing.size() &&
               background.getCellCount() != std::stoull(saved.last.at("remesh_cells_after")))
