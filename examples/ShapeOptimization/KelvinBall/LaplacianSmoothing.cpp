@@ -66,16 +66,7 @@ namespace KelvinBall
       else
         continue;
       if constexpr (AxialSymmetry)
-      {
-        normal.setZero();
-        if constexpr (Fourfold)
-          normal(attribute == SigmaPlus ? 0 : 1) = 1;
-        else
-        {
-          normal(0) = 1;
-          normal(attribute == SigmaPlus ? 1 : 2) = -1;
-        }
-      }
+        normal = axialCutNormal(*attribute);
       for (const Index vertex : face->getVertices())
       {
         auto independent = normal;

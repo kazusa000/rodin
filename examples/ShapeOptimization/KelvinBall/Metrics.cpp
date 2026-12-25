@@ -49,7 +49,7 @@ namespace KelvinBall
       pressure = p.getSolution();
     };
     solve(VectorFunction{axis(0),axis(1),axis(2)}, translation, pT);
-    if constexpr (Fourfold)
+    if constexpr (Fourfold || Sixfold)
       solve(VectorFunction{-F::y, F::x, 0}, rotation, pR);
     else
     {

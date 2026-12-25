@@ -8,6 +8,7 @@
 #define KELVIN_BALL_COMMON_H
 
 #include <array>
+#include <cmath>
 #include <initializer_list>
 
 #include <stdexcept>
@@ -44,22 +45,33 @@ namespace KelvinBall
   inline constexpr Real DefaultNitschePenalty = 320;
   inline constexpr Real DefaultStabilizationFactor = 0.05;
   inline constexpr Real LinearResidualTolerance = 1e-8;
-#ifdef KELVIN_AXIAL_C4
-  inline constexpr bool Fourfold = true;
+#if defined(KELVIN_AXIAL_C6)
+  inline constexpr size_t ChamberMultiplicity = 6;
+#elif defined(KELVIN_AXIAL_C4)
+  inline constexpr size_t ChamberMultiplicity = 4;
+#elif defined(KELVIN_AXIAL_C3)
+  inline constexpr size_t ChamberMultiplicity = 3;
 #else
-  inline constexpr bool Fourfold = false;
+  inline constexpr size_t ChamberMultiplicity = 24;
 #endif
-#if defined(KELVIN_AXIAL_C3) || defined(KELVIN_AXIAL_C4)
-  inline constexpr bool AxialSymmetry = true;
-#else
-  inline constexpr bool AxialSymmetry = false;
-#endif
-  inline constexpr size_t ChamberMultiplicity = Fourfold ? 4 : AxialSymmetry ? 3 : 24;
+  inline constexpr bool Fourfold = ChamberMultiplicity == 4;
+  inline constexpr bool Sixfold = ChamberMultiplicity == 6;
+  inline constexpr bool AxialSymmetry = ChamberMultiplicity != 24;
   inline constexpr size_t CutPairCount = AxialSymmetry ? 1 : 2;
+
+  inline Math::SpatialVector<Real> axialCutNormal(Attribute cut)
+  {
+    const bool plus = cut == SigmaPlus;
+    if constexpr (Sixfold)
+      return Math::SpatialVector<Real>{0.5, (plus ? -0.5 : 0.5) * std::sqrt(Real(3)), 0};
+    if constexpr (Fourfold)
+      return plus ? Math::SpatialVector<Real>{1, 0, 0} : Math::SpatialVector<Real>{0, 1, 0};
+    return plus ? Math::SpatialVector<Real>{1, -1, 0} : Math::SpatialVector<Real>{1, 0, -1};
+  }
 
   inline Math::SpatialVector<Real> axialDirection()
   {
-    if constexpr (Fourfold)
+    if constexpr (Fourfold || Sixfold)
       return Math::SpatialVector<Real>{0, 0, 1};
     const Real a = Real(1) / std::sqrt(Real(3));
     return Math::SpatialVector<Real>{a, a, a};

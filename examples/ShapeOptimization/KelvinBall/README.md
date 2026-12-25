@@ -28,6 +28,20 @@ available as diagnostics, but there is no scalar trace-penalty projection
 in redistancing or transport. Transport uses Rodin's characteristic flow and
 RK4 integrator, followed by nodal evaluation with a retain-on-failure policy.
 
+## Sixfold axial optimisation
+
+Build `KelvinBallC6` and `KelvinBallC6Sphere`. The sector spans
+$0 \le x \le L$, $|y| \le x/\sqrt{3}$ and $|z| \le L$. A 60-degree rotation
+about z pairs its two cuts. Six sectors form a regular hexagonal prism with
+inradius $L$ and height $2L$. The reference spacing $h_0=L/(n-1)$ measures
+the spacing of the x and z layers. The transverse triangles have edge
+$2h_0/\sqrt{3}$. The objective is the signed axial coupling about z.
+Set `--initial-target-volume` to one sixth of the desired full solid volume.
+
+Run `KelvinBallC6Sphere --outer-radius=10 --n=9 --check-handedness` to check
+the sector volume, the assembled fluid mesh, the reduced and full sphere
+resistances, and reversal of the signed coupling under reflection.
+
 ## Fourfold axial optimisation
 
 Build `KelvinBallC4` for optimisation and `KelvinBallC4Sphere` for the sphere

@@ -43,8 +43,8 @@ namespace KelvinBall
     return std::hypot(height, transverseScale * std::pow(sum, Real(1) / 8)) - 1;
   }
 
-  // Kuhn tetrahedra on the integer lattice conform to x=y and x=z.
-  // Keeping the six ordered paths inside x>=max(y,z) gives exactly one sector.
+  // Kuhn tetrahedra conform to the coordinate and diagonal lattice planes.
+  // For C6 the triangle 0 <= j <= i maps to a sector with cuts at +/-30 degrees.
   static Mesh axialChamber(const Configuration& config)
   {
     const int n = static_cast<int>(config.points) - 1;
@@ -53,14 +53,17 @@ namespace KelvinBall
     Mesh::Builder builder;
     builder.initialize(3);
     std::map<Node, Index> nodes;
-    for (int x = Fourfold ? 0 : -n; x <= n; ++x)
-      for (int y = Fourfold ? 0 : -n; y <= (Fourfold ? n : x); ++y)
-        for (int z = -n; z <= (Fourfold ? n : x); ++z)
+    constexpr bool vertical = Fourfold || Sixfold;
+    for (int x = vertical ? 0 : -n; x <= n; ++x)
+      for (int y = vertical ? 0 : -n; y <= (Fourfold ? n : x); ++y)
+        for (int z = -n; z <= (vertical ? n : x); ++z)
           nodes.emplace(Node{x,y,z}, nodes.size());
     builder.nodes(nodes.size());
     for (const auto& [node, index] : nodes)
     {
       std::array<Real, 3> x{h * node[0], h * node[1], h * node[2]};
+      if constexpr (Sixfold)
+        x[1] = (2 * x[1] - x[0]) / std::sqrt(Real(3));
       if (config.alternateSphereMesh)
       {
         // Redistribute directions near the unit sphere. The same axial displacement
@@ -116,9 +119,9 @@ namespace KelvinBall
       const auto p = centroid(mesh,*face);
       const Real tol = 64 * std::numeric_limits<Real>::epsilon() * config.outerRadius;
       Attribute label;
-      if (std::abs(Fourfold ? p(0) : p(0) - p(1)) < tol)
+      if (std::abs(axialCutNormal(SigmaPlus).dot(p)) < tol)
         label = SigmaPlus;
-      else if (std::abs(Fourfold ? p(1) : p(0) - p(2)) < tol)
+      else if (std::abs(axialCutNormal(SigmaMinus).dot(p)) < tol)
         label = SigmaMinus;
       else if (std::abs(p.getData().head<3>().cwiseAbs().maxCoeff() - config.outerRadius) < tol)
         label = Outer;
@@ -297,7 +300,7 @@ namespace KelvinBall
                                                                     : 0;
       if (AxialSymmetry && constraint == outer)
       {
-        // Identify each cube face separately, including both planes at an edge.
+        // The C6 outer planes are x=L and z=+/-L, with |y| <= x/sqrt(3).
         const auto center = centroid(mesh, *face);
         Eigen::Index axis;
         center.getData().head<3>().cwiseAbs().maxCoeff(&axis);
@@ -333,15 +336,7 @@ namespace KelvinBall
         {
           normal.setZero();
           if (constraint == plus || constraint == minus)
-          {
-            if constexpr (Fourfold)
-              normal(constraint == plus ? 0 : 1) = 1;
-            else
-            {
-              normal(0) = 1;
-              normal(constraint == plus ? 1 : 2) = -1;
-            }
-          }
+            normal = axialCutNormal(constraint == plus ? SigmaPlus : SigmaMinus);
           else
           {
             const unsigned plane = std::countr_zero(constraint) - 4;

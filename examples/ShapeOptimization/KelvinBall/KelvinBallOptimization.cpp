@@ -1107,11 +1107,10 @@ namespace KelvinBall
           case Outer:
             return std::abs((AxialSymmetry ? x.getData().head<3>().cwiseAbs().maxCoeff() : x(0)) - outerRadius);
           case SigmaPlus:
-            if constexpr (Fourfold) return std::abs(x(0));
-            return AxialSymmetry ? std::abs(x(0) - x(1)) : std::abs(x(1) - x(2));
           case SigmaMinus:
-            if constexpr (Fourfold) return std::abs(x(1));
-            return AxialSymmetry ? std::abs(x(0) - x(2)) : std::abs(x(1) + x(2));
+            if constexpr (AxialSymmetry)
+              return std::abs(axialCutNormal(attribute).dot(x));
+            return attribute == SigmaPlus ? std::abs(x(1) - x(2)) : std::abs(x(1) + x(2));
           case SigmaXYPlus:
           case SigmaXYMinus:
             return std::abs(x(0) - x(1));
@@ -1121,8 +1120,8 @@ namespace KelvinBall
       }
 
       // Restore the discrete solid volume after transport and reconstruction.
-      // A dilation of the solid scales its volume by s^3 and commutes with C3.
-      // Extend it continuously into the fluid with zero motion on the cube.
+      // Dilation commutes with rotations. In the C6 sector |y| <= x/sqrt(3),
+      // so the same infinity norm reaches L exactly on the outer prism walls.
       void restoreAxialVolume(LocalMesh& mesh, Real target, Real outerRadius)
       {
         const Real volume = mesh.getVolume(Obstacle);

@@ -27,8 +27,8 @@ using namespace Rodin::Geometry;
 
 namespace KelvinBall
 {
-#if defined(KELVIN_AXIAL_C3) || defined(KELVIN_AXIAL_C4)
-  // Twist a three-lobed radial displacement along the body diagonal. Build
+#if defined(KELVIN_AXIAL_C3) || defined(KELVIN_AXIAL_C4) || defined(KELVIN_AXIAL_C6)
+  // Twist a periodic radial displacement along the symmetry axis. Build
   // both hands from identical nodes and cells so remeshing cannot mask a sign error.
   static Mesh handedTestMesh(const Mesh& source, Real outerRadius, bool mirror)
   {
@@ -44,15 +44,21 @@ namespace KelvinBall
         const Real u = (x(0) - x(1)) / (r * std::sqrt(Real(2)));
         const Real v = (x(0) + x(1) - 2 * x(2)) / (r * std::sqrt(Real(6)));
         const Real phase = 1.8 * height;
-        const Real lobes = Fourfold
-          ? std::pow(std::hypot(x(0),x(1)) / r, 4) * std::cos(4 * std::atan2(x(1),x(0)) - phase)
+        const Real lobes = (Fourfold || Sixfold)
+          ? std::pow(std::hypot(x(0),x(1)) / r, ChamberMultiplicity) *
+            std::cos(ChamberMultiplicity * std::atan2(x(1),x(0)) - phase)
           : u * (u*u - 3*v*v) * std::cos(phase) +
           v * (3*u*u - v*v) * std::sin(phase);
         const Real cutoff = std::max(Real(0), Real(1) - std::pow(r / std::min(Real(3), outerRadius), 2));
         x *= 1 + 0.2 * lobes * cutoff * cutoff;
       }
       if (mirror)
-        std::swap(x(1), x(Fourfold ? 0 : 2));
+      {
+        if constexpr (Sixfold)
+          x(1) = -x(1);
+        else
+          std::swap(x(1), x(Fourfold ? 0 : 2));
+      }
       builder.vertex(x);
     }
     for (auto cell = source.getCell(); cell; ++cell)
@@ -132,7 +138,7 @@ int KelvinBall::SphereValidation::run()
   char** argv = m_argv;
   Configuration configuration;
   bool saveMesh = false;
-#if defined(KELVIN_AXIAL_C3) || defined(KELVIN_AXIAL_C4)
+#if defined(KELVIN_AXIAL_C3) || defined(KELVIN_AXIAL_C4) || defined(KELVIN_AXIAL_C6)
   bool checkHandedness = false;
 #endif
   for (int argument = 1; argument < argc; ++argument)
@@ -140,7 +146,7 @@ int KelvinBall::SphereValidation::run()
     const StringView option(argv[argument]);
     if (configuration.parse(option))
       continue;
-#if defined(KELVIN_AXIAL_C3) || defined(KELVIN_AXIAL_C4)
+#if defined(KELVIN_AXIAL_C3) || defined(KELVIN_AXIAL_C4) || defined(KELVIN_AXIAL_C6)
     if (option == "--check-handedness")
     {
       checkHandedness = true;
@@ -151,7 +157,7 @@ int KelvinBall::SphereValidation::run()
       saveMesh = true;
     else if (option == "--help")
     {
-#if defined(KELVIN_AXIAL_C3) || defined(KELVIN_AXIAL_C4)
+#if defined(KELVIN_AXIAL_C3) || defined(KELVIN_AXIAL_C4) || defined(KELVIN_AXIAL_C6)
       std::cout << "  --check-handedness          Compare a twisted axial body with its mirror.\n";
 #endif
       std::cout
@@ -187,6 +193,14 @@ int KelvinBall::SphereValidation::run()
 
   SewedOutput reconstructed(chamberFluid, FlatSet<Attribute>{Gamma, Outer});
   checkReconstruction(reconstructed.getMesh());
+  if constexpr (Sixfold)
+  {
+    const Real expected = 2 * std::pow(configuration.outerRadius, 3) / std::sqrt(Real(3));
+    if (relativeDifference(chamber.getVolume(), expected) > 1e-10 ||
+        reconstructed.getMesh().getCellCount() != 6 * chamberFluid.getCellCount() ||
+        relativeDifference(reconstructed.getMesh().getVolume(), 6 * chamberFluid.getVolume()) > 1e-10)
+      throw std::runtime_error("The six sectors do not reproduce the hexagonal prism.");
+  }
   const Values fullValues = metrics.evaluateSewed(reconstructed.getMesh());
 
   std::cout << std::setprecision(15);
@@ -198,7 +212,7 @@ int KelvinBall::SphereValidation::run()
             << ", q=" << relativeDifference(chamberValues.q, fullValues.q)
             << ", rho=" << relativeDifference(chamberValues.rho, fullValues.rho) << '\n';
 
-#if defined(KELVIN_AXIAL_C3) || defined(KELVIN_AXIAL_C4)
+#if defined(KELVIN_AXIAL_C3) || defined(KELVIN_AXIAL_C4) || defined(KELVIN_AXIAL_C6)
   const Real resistanceScale = std::sqrt(fullValues.k * fullValues.q);
   const Real couplingDifference = std::abs(chamberValues.c - fullValues.c) / resistanceScale;
   std::cout << "scaled chamber/full C difference: " << couplingDifference << '\n';

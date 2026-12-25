@@ -10,8 +10,13 @@
 
 namespace KelvinBall
 {
-#if defined(KELVIN_AXIAL_C3) || defined(KELVIN_AXIAL_C4)
-#ifdef KELVIN_AXIAL_C4
+#if defined(KELVIN_AXIAL_C3) || defined(KELVIN_AXIAL_C4) || defined(KELVIN_AXIAL_C6)
+#if defined(KELVIN_AXIAL_C6)
+  // A positive sixth-turn about z maps the -30 degree cut to the +30 degree cut.
+  const std::array<RotationPair, CutPairCount> RotationPairs{
+    {{SigmaMinus, SigmaPlus,
+      {0.5, -std::sqrt(Real(3)) / 2, 0, std::sqrt(Real(3)) / 2, 0.5, 0, 0, 0, 1}}}};
+#elif defined(KELVIN_AXIAL_C4)
   // Quarter-turn about z maps the positive x half-plane to positive y.
   const std::array<RotationPair, CutPairCount> RotationPairs{
     {{SigmaMinus, SigmaPlus, {0, -1, 0, 1, 0, 0, 0, 0, 1}}}};

@@ -86,6 +86,15 @@ namespace KelvinBall
       if constexpr (AxialSymmetry)
       {
         const auto& r = RotationPairs.front().rotation;
+        if constexpr (Sixfold)
+        {
+          Math::SpatialMatrix<Real> halfTurn = Math::SpatialMatrix<Real>::Identity(3, 3);
+          halfTurn(0, 0) = halfTurn(1, 1) = -1;
+          const Math::SpatialMatrix<Real> twice = r * r;
+          return std::vector<Math::SpatialMatrix<Real>>{
+            Math::SpatialMatrix<Real>::Identity(3, 3), r, twice, halfTurn,
+            twice.transpose(), r.transpose()};
+        }
         if constexpr (Fourfold)
           return std::vector<Math::SpatialMatrix<Real>>{
             Math::SpatialMatrix<Real>::Identity(3, 3), r, r*r, r.transpose()};

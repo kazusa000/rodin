@@ -38,9 +38,9 @@ namespace KelvinBall
       backgroundHausdorff = std::stod(std::string(option.substr(23)));
     else if (option.rfind("--background-gradation=", 0) == 0)
       backgroundGradation = std::stod(std::string(option.substr(23)));
-    else if (AxialSymmetry && !Fourfold && option == "--alternate-sphere-mesh")
+    else if (ChamberMultiplicity == 3 && option == "--alternate-sphere-mesh")
       alternateSphereMesh = true;
-    else if (AxialSymmetry && !Fourfold && option == "--initial-shape=rounded-triangle")
+    else if (ChamberMultiplicity == 3 && option == "--initial-shape=rounded-triangle")
       triangularSeed = true;
     else if (option == "--mmg-adapt")
       adapt = true;
